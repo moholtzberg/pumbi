@@ -6,11 +6,11 @@
 <footer id="partner" class="site-footer print:hidden">
   <div class="footer-inner">
     <div class="footer-brand"><a href="/"><span>P</span><strong>Pumbi</strong></a><p>{ui("Remarkable objects, fairly found.")}</p></div>
-    <div><h3>{ui("Discover")}</h3><a href="/#auctions">{ui("Live auctions")}</a><a href="/#auctions">{ui("Upcoming")}</a><a href="/#category-heading">{ui("Categories")}</a><a href="/#auctions">{ui("Auction results")}</a></div>
-    <div><h3>{ui("Sell with Pumbi")}</h3><a href="/auction-houses/signup">{ui("For auction houses")}</a><a href="/auction-houses/signup">{ui("Request a demo")}</a><a href="/seller">{ui("Seller portal")}</a></div>
-    <div><h3>{ui("About")}</h3><a href="/#partner">{ui("How it works")}</a><a href="mailto:hello@pumbi.com">{ui("Contact")}</a><a href="/auth/register">{ui("Create an account")}</a></div>
+    <div><h3>{ui("Discover")}</h3><a href="/auctions">{ui("All auctions")}</a><a href="/auctions?status=live">{ui("Live auctions")}</a><a href="/auctions?status=upcoming">{ui("Upcoming")}</a><a href="/auctions?status=past">{ui("Past auctions")}</a></div>
+    <div><h3>{ui("Sell with Pumbi")}</h3><a href="/dashboard/sell">{ui("Sell with Pumbi")}</a><a href="/auction-houses/signup">{ui("Register auction house")}</a><a href="/seller">{ui("Seller portal")}</a></div>
+    <div><h3>{ui("About")}</h3><a href="/#watched-heading">{ui("Most watched")}</a><a href="mailto:hello@pumbi.com">{ui("Contact")}</a><a href="/auth/register">{ui("Create an account")}</a></div>
   </div>
-  <div class="footer-bottom"><span>© {new Date().getFullYear()} {ui("Pumbi. All rights reserved.")}</span><div><a href="/">{ui("Privacy")}</a><a href="/">{ui("Terms")}</a><a href="/">{ui("Accessibility")}</a></div></div>
+  <div class="footer-bottom"><span>© {new Date().getFullYear()} {ui("Pumbi. All rights reserved.")}</span></div>
 </footer>
 
 <style>
@@ -24,6 +24,5 @@
   .footer-inner > div:not(.footer-brand) a { display: block; color: #bec9c4; font-size: 12px; margin-bottom: 12px; }
   .footer-inner a:hover { color: #fff; }
   .footer-bottom { border-top: 1px solid rgba(255,255,255,.13); padding-top: 22px; display: flex; justify-content: space-between; color: #84958d; font-size: 10px; }
-  .footer-bottom div { display: flex; gap: 22px; }
-  @media (max-width: 760px) { .footer-inner { grid-template-columns: 1fr 1fr; gap: 40px; }.footer-brand { grid-column: 1/-1; }.footer-bottom { display:block; }.footer-bottom div { margin-top:15px; } }
+  @media (max-width: 760px) { .footer-inner { grid-template-columns: 1fr 1fr; gap: 40px; }.footer-brand { grid-column: 1/-1; }.footer-bottom { display:block; } }
 </style>
