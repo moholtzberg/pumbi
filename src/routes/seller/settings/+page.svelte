@@ -8,6 +8,7 @@
   import SettingsSection from '$lib/components/settings/SettingsSection.svelte';
   import SettingsFields from '$lib/components/settings/SettingsFields.svelte';
   import BidIncrementEditor from '$lib/components/settings/BidIncrementEditor.svelte';
+  import HouseBrandingEditor from '$lib/components/settings/HouseBrandingEditor.svelte';
   import HouseHomepageEditor from '$lib/components/settings/HouseHomepageEditor.svelte';
   import { defaultHouseHomepage, readHouseHomepage } from '$lib/schemas/houseHomepage.js';
   import CategoryFields from '$lib/components/settings/CategoryFields.svelte';
@@ -194,12 +195,13 @@
     <button type="button" class="pumbi-btn-secondary" onclick={() => { loading = true; failure = ''; load(); }}>{ui("Retry loading")}</button>
   {:else}
     <nav class="settings-nav" aria-label={ui("Settings sections")}>
-      <a href="#homepage">{ui("House homepage")}</a><a href="#selling">{ui("Selling defaults")}</a><a href="#increments">
+      <a href="#branding">{ui("Logo and public address")}</a><a href="#homepage">{ui("House homepage")}</a><a href="#selling">{ui("Selling defaults")}</a><a href="#increments">
         {ui("Bid increments")}
       </a><a href="#timing">{ui("Live auction defaults")}</a><a href="#payments">
         {ui("Payment methods")}
       </a><a href="#catalog">{ui("Catalog fields")}</a><a href="#terms">{ui("Terms")}</a>
     </nav>
+    <div id="branding" class="mb-6"><SettingsSection title={ui("Logo and public address")} description={ui("Update your logo and public URL here, including after approval. Company verification details stay in your company profile.")}><HouseBrandingEditor house={data.auctionHouse} /></SettingsSection></div>
     <form onsubmit={save}>
       <fieldset disabled={saving} class="settings-sections">
         <div id="homepage"><SettingsSection title={ui("House homepage")} description={ui("Customize the public page at your auction house address.")}><HouseHomepageEditor bind:homepage={settings.homepage} houseId={data.auctionHouse.id} /></SettingsSection></div>

@@ -28,6 +28,7 @@ test(
           enforce: 'pre',
           resolveId(id) {
             if (id === '$lib/prisma.js') return '\0storefront-db';
+            if (id === '$lib/services/cloudStorage.js') return '\0storefront-storage';
             if (id === '$lib/utils/s3Presigned.js')
               return '\0storefront-images';
             if (id === '$lib/zod.js') return fileURLToPath(new URL('../src/lib/zod.ts', import.meta.url));
@@ -37,6 +38,7 @@ test(
               );
           },
           load(id) {
+            if (id === '\0storefront-storage') return "export const uploadFile=async()=>({url:'auction-house-logos/test/logo.png',key:'auction-house-logos/test/logo.png'});export const deleteFile=async()=>{};";
             if (id === '\0storefront-db')
               return 'export default new Proxy({}, {get:(_,key)=>globalThis.__storefrontDatabase.client[key]});';
             if (id === '\0storefront-images')
@@ -166,6 +168,10 @@ test(
             await tx.lot.update({ where: { id: featuredLot.id }, data: { isReady: false } });
             assert.equal((await loadHouseStorefront(event(house.slug))).featuredLots.length, 0);
             await tx.lot.update({ where: { id: featuredLot.id }, data: { isReady: true } });
+            const brandingApi = await server.ssrLoadModule('/src/routes/api/auction-houses/[id]/branding/+server.js');
+            const brandForm = new FormData(); brandForm.set('slug', house.slug.toUpperCase()); brandForm.set('logo', new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3l0AAAAASUVORK5CYII=', 'base64')], 'logo.png', { type: 'image/png' }));
+            assert.equal((await brandingApi.PATCH({ params: { id: house.id }, locals: { auth: async () => ({ user: { email: actor.email } }) }, request: new Request('https://pumbi.test/api/branding', { method: 'PATCH', body: brandForm }) })).status, 200);
+            const branded = await loadHouseStorefront(event(house.slug)); assert.equal(branded.house.logoUrl, 'auction-house-logos/test/logo.png'); assert.equal(branded.house.slug, house.slug);
             const legacy = await tx.auctionHouse.create({
               data: {
                 name: 'Legacy case',

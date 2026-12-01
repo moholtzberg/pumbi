@@ -777,3 +777,19 @@ supersedes it; suspended memberships cannot fall back to legacy primary-house
 access. Platform administrators may select any house. Removed/stale selections
 fall back to an available house. Each underlying operation still enforces its
 existing house permissions. No schema migration is required.
+
+## Logo and public address in house settings
+
+House settings → Logo and public address lets house owners/admins upload,
+replace or remove their logo and edit their slug after approval, without reopening
+onboarding. **Save logo and address** saves these separately from homepage content
+and selling defaults. The logo is previewed before saving. Image uploads share
+existing size preparation and server-side signature checks (JPEG/PNG/WebP/GIF).
+
+The branding endpoint requires MANAGE_COMPANY and changes only `logoUrl` and
+`slug` in a locked transaction. Slugs are normalized, checked against reserved
+routes and case-insensitive duplicates, and unique conflicts return 409. New
+uploads are cleaned up if the database save fails; existing files are retained.
+Changing a slug changes its public URL; old-slug links stop resolving. No schema
+migration is needed. Storage in database integration tests is mocked; the tests
+roll back all house changes.
