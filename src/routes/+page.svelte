@@ -6,36 +6,10 @@
   const ui = (text, values) => translateUi($localePage.data.locale || 'en', text, values);
   const uiStatus = value => ui(String(value ?? '').replaceAll('_', ' '));
 
-  import CountdownTimer from '$lib/components/CountdownTimer.svelte';
-  import PumbiLoader from '$lib/components/PumbiLoader.svelte';
+  import AuctionCards from '$lib/components/AuctionCards.svelte';
+  import { publicHousePath } from '$lib/utils/houseSlugs.js';
 
   let { data } = $props();
-  let auctions = $state([]);
-  let loading = $state(true);
-  let searchQuery = $state('');
-  let statusFilter = $state('all');
-
-  $effect(() => {
-    statusFilter;
-    loadAuctions();
-  });
-
-  async function loadAuctions() {
-    try {
-      loading = true;
-      const params = new URLSearchParams();
-      if (statusFilter !== 'all') params.set('status', statusFilter);
-      const response = await fetch(`/api/auctions?${params}`);
-      if (!response.ok) throw new Error(ui("Unable to load auctions"));
-      auctions = await response.json();
-    } catch (error) {
-      console.error('Error loading auctions:', error);
-      auctions = [];
-    } finally {
-      loading = false;
-    }
-  }
-
   function formatDate(dateString) {
     if (!dateString) return ui("To be announced");
     return new Date(dateString).toLocaleDateString(uiLocale(), {
@@ -57,21 +31,6 @@
     }
   }
 
-  function filteredAuctions() {
-    if (!searchQuery.trim()) return auctions;
-    const query = searchQuery.toLowerCase();
-    return auctions.filter((auction) =>
-      (auction.title || '').toLowerCase().includes(query) ||
-      (auction.description || '').toLowerCase().includes(query) ||
-      (auction.auctionHouse?.name || auction.sellerName || '').toLowerCase().includes(query)
-    );
-  }
-
-  function shouldShowCountdown(auction) {
-    if (!auction.startDate || auction.status?.toLowerCase() !== 'upcoming') return false;
-    const daysUntilStart = (new Date(auction.startDate) - new Date()) / 86_400_000;
-    return daysUntilStart > 0 && daysUntilStart <= 30;
-  }
 </script>
 
 <svelte:head>
@@ -87,10 +46,10 @@
         <h1 class="text-4xl font-semibold leading-tight sm:text-6xl">{ui("Find the lots everyone is talking about.")}</h1>
         <p class="mt-5 max-w-2xl text-lg leading-8 text-slate-300">{ui("Explore watched Judaica, popular auctions, and the items attracting the most bids right now.")}</p>
       </div>
-      <label class="mt-10 block w-full max-w-xl lg:mt-0" aria-label={ui("Search auctions")}>
+      <form action="/auctions" method="GET" class="mt-10 block w-full max-w-xl lg:mt-0"><label aria-label={ui("Search auctions")}>
         <span class="sr-only">{ui("Search auctions")}</span>
-        <input bind:value={searchQuery} type="search" placeholder={ui("Search auctions or auction houses…")} class="w-full rounded-sm border border-white/15 bg-white px-5 py-4 text-base text-slate-950 shadow-xl outline-none ring-[#a95739]/40 transition focus:ring-4" />
-      </label>
+        <input name="q" type="search" placeholder={ui("Search auctions or auction houses…")} class="w-full rounded-sm border border-white/15 bg-white px-5 py-4 text-base text-slate-950 shadow-xl outline-none ring-[#a95739]/40 transition focus:ring-4" />
+      </label><button class="mt-3 rounded-sm bg-white px-4 py-2 text-sm font-semibold text-slate-950">{ui("Search auctions")}</button></form>
     </div>
   </section>
 
@@ -168,39 +127,13 @@
         {/if}
     </section>
 
-    <section id="all-auctions-heading" class="scroll-mt-24" aria-label={ui("All auctions")}>
-      <div class="mb-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div><p class="text-sm font-semibold uppercase tracking-widest text-[#a95739]">{ui("Browse the catalog")}</p><h2 class="mt-1 text-3xl font-semibold">{ui("All auctions")}</h2></div>
-        <div class="flex flex-wrap gap-2" aria-label={ui("Filter auctions by status")}>
-          {#each [['all', 'All'], ['live', 'Live now'], ['upcoming', 'Upcoming'], ['past', 'Past auctions']] as filter}
-            <button onclick={() => statusFilter = filter[0]} class="rounded-sm px-4 py-2 text-sm font-semibold transition {statusFilter === filter[0] ? 'bg-slate-950 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}">{ui(filter[1])}</button>
-          {/each}
-        </div>
-      </div>
-
-      {#if loading}
-        <div class="py-16 text-center"><PumbiLoader size="md" label={ui("Loading auctions")} /><p class="mt-4 text-slate-500">{ui("Loading auctions…")}</p></div>
-      {:else if filteredAuctions().length === 0}
-        <div class="rounded-sm border border-dashed border-slate-300 bg-white py-16 text-center text-slate-600">{ui("No auctions found. Try another search or filter.")}</div>
-      {:else}
-        <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {#each filteredAuctions() as auction}
-            <a href={`/auctions/${auction.id}`} class="group overflow-hidden rounded-sm border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
-              <div class="relative h-48 overflow-hidden bg-gradient-to-br from-[#efe8dc] to-slate-200">
-                {#if auction.imageUrl}<img src={auction.imageUrl} alt={auction.title} class="h-full w-full object-cover transition duration-500 group-hover:scale-105" />{/if}
-                <span class="absolute right-4 top-4 rounded-sm px-3 py-1 text-xs font-semibold {getStatusBadgeClass(auction.status)}">{uiStatus(auction.status.toUpperCase())}</span>
-                <span class="absolute left-4 top-4 rounded-sm bg-white/90 px-3 py-1 text-xs font-semibold text-slate-800">{ui((auction.type || 'PRIVATE').toUpperCase())}</span>
-              </div>
-              <div class="p-6">
-                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{auction.auctionHouse?.name || 'Pumbi'}</p>
-                <h3 class="mt-2 text-xl font-semibold group-hover:text-[#a95739]">{auction.title}</h3>
-                <p class="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">{auction.description || ui("Explore the lots in this auction.")}</p>
-                <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-sm"><span class="text-slate-500">{auction.totalLots} {auction.totalLots === 1 ? ui("lot") : ui("lots")}</span>{#if shouldShowCountdown(auction)}<CountdownTimer targetDate={auction.startDate} label={ui("Starts in")} />{:else}<span class="font-semibold">{formatDate(auction.startDate)}</span>{/if}</div>
-              </div>
-            </a>
-          {/each}
-        </div>
-      {/if}
+    <section id="all-auctions-heading" class="scroll-mt-24" aria-label={ui('Live and upcoming auctions')}>
+      <div class="mb-6 flex flex-wrap items-end justify-between gap-4"><h2 class="text-3xl font-semibold">{ui('Live and upcoming auctions')}</h2><a class="pumbi-btn-secondary" href="/auctions">{ui('View all auctions')}</a></div>
+      {#if data.currentAuctions?.length}<AuctionCards auctions={data.currentAuctions} />{:else}<p class="text-sm text-slate-500">{ui('No live or upcoming auctions right now.')}</p>{/if}
+    </section>
+    <section aria-label={ui('Auction houses')}>
+      <div class="mb-6"><h2 class="text-3xl font-semibold">{ui('Auction houses')}</h2><p class="mt-2 text-sm text-slate-500">{ui('Visit an auction house to explore its auctions and catalog.')}</p></div>
+      {#if data.auctionHouses?.length}<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{#each data.auctionHouses as house}<a href={publicHousePath(house.slug)} class="pumbi-panel flex items-center justify-between gap-4 p-5 font-semibold hover:text-[#a95739]"><span>{house.name}</span><span aria-hidden="true">→</span></a>{/each}</div>{:else}<p class="text-sm text-slate-500">{ui('No auction houses to show yet.')}</p>{/if}
     </section>
   </main>
 </div>

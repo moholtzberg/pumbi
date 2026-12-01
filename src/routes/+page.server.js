@@ -1,4 +1,5 @@
 import prisma from '$lib/prisma.js';
+import { loadAuctionDirectory } from '$lib/server/auctionDirectory.js';
 import { convertToPresignedUrl } from '$lib/utils/s3Presigned.js';
 
 const visibleAuctionStatuses = ['UPCOMING', 'LIVE'];
@@ -18,7 +19,7 @@ const lotSelect = {
       status: true,
       startDate: true,
       endDate: true,
-      auctionHouse: { select: { name: true } }
+      auctionHouse: { select: { name: true, slug: true } }
     }
   },
   images: {
@@ -45,14 +46,15 @@ async function presentLot(lot) {
   };
 }
 
-export async function load() {
+export async function load({ url }) {
+  const directory = await loadAuctionDirectory(url, { currentOnly: true });
   const lotVisibility = {
     isReady: true,
     status: 'ACTIVE',
     auction: { status: { in: visibleAuctionStatuses } }
   };
 
-  const [watchedLots, activityCandidates, auctionCandidates] = await prisma.$transaction([
+  const [watchedLots, activityCandidates, auctionCandidates, auctionHouses] = await prisma.$transaction([
     prisma.lot.findMany({
       where: lotVisibility,
       orderBy: [{ watchersCount: 'desc' }, { updatedAt: 'desc' }],
@@ -78,9 +80,14 @@ export async function load() {
         type: true,
         startDate: true,
         endDate: true,
-        auctionHouse: { select: { name: true } },
+        auctionHouse: { select: { name: true, slug: true } },
         _count: { select: { registrations: true, lots: true } }
       }
+    }),
+    prisma.auctionHouse.findMany({
+      where: { isActive: true, onboardingStatus: 'APPROVED' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true, slug: true }
     })
   ]);
 
@@ -92,6 +99,8 @@ export async function load() {
     .slice(0, 6);
 
   return {
+    currentAuctions: directory.auctions,
+    auctionHouses,
     mostWatchedLots: await Promise.all(watchedLots.map(presentLot)),
     mostActiveLots: await Promise.all(activeLots.map(presentLot)),
     popularAuctions: await Promise.all(popularAuctions.map(async (auction) => ({

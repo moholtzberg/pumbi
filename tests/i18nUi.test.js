@@ -70,7 +70,7 @@ test('marketplace translates page headings, filters and search while preserving 
   const he = await html('routes/+page.svelte', props);
   assert.match(he, /גלו את הפריטים שכולם מדברים עליהם/);
   assert.match(he, /חיפוש מכירות או בתי מכירות/);
-  assert.match(he, /הכול/); assert.match(he, /בקרוב/); assert.match(he, /₪/);
+  assert.match(he, /מכירות חיות וקרובות/); assert.match(he, /href="\/auctions"/); assert.match(he, /₪/);
   assert.match(he, />Save</); assert.match(he, /English Auction Title/); assert.match(he, /My English House/);
   assert.doesNotMatch(he, /Find the lots everyone is talking about|Search auctions or auction houses/);
   const en = await html('routes/+page.svelte', props, 'en');
@@ -146,5 +146,18 @@ test('payout/card details, bulk workspace and house registration links render in
     assert.match(bulk, /type="file"/);
     const seller = await html('routes/dashboard/sell/+page.svelte', {}, locale);
     assert.match(seller, /href="\/auction-houses\/signup"/);
+  }
+});
+
+
+test('public auction directory renders all statuses, house links and persistent filters in English and Hebrew', async () => {
+  const props = { data: { auctions: ['LIVE', 'UPCOMING', 'ENDED', 'CANCELLED'].map((status, i) => ({ id: `auction-${i}`, title: `Fixture ${status}`, status, startDate: '2026-12-01T17:00:00Z', totalLots: 2, auctionHouse: { name: 'Fixture House', slug: 'fixture-house' } })), status: 'all', q: 'silver', page: 1, pages: 2 } };
+  for (const locale of ['en', 'he']) {
+    const result = await html('routes/auctions/+page.svelte', props, locale);
+    for (const status of ['LIVE', 'UPCOMING', 'ENDED', 'CANCELLED']) assert.ok(result.includes(`Fixture ${status}`));
+    assert.match(result, /href="\/fixture-house"/); assert.match(result, /status=past/); assert.match(result, /q=silver/); assert.match(result, /page=2/);
+    const home = await html('routes/+page.svelte', { data: { mostWatchedLots: [], mostActiveLots: [], popularAuctions: [], currentAuctions: [props.data.auctions[0]], auctionHouses: [{ name: 'Fixture House', slug: 'fixture-house' }] } }, locale);
+    assert.match(home, /href="\/fixture-house"/); assert.match(home, /href="\/auctions"/);
+    assert.doesNotMatch(home, /status=past|Fixture ENDED|Fixture CANCELLED/);
   }
 });

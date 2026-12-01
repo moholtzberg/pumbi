@@ -2428,5 +2428,11 @@ export default {
   "Could not save the drafts.": "לא ניתן לשמור את הטיוטות.",
   "Check the highlighted rows.": "בדקו את השורות המסומנות.",
   "Provide between 1 and 100 lots.": "יש לספק בין פריט אחד ל־100 פריטים.",
-  "Enter a whole number of minutes between 0 and 1440.": "יש להזין מספר דקות שלם בין 0 ל־1440."
+  "Enter a whole number of minutes between 0 and 1440.": "יש להזין מספר דקות שלם בין 0 ל־1440.",
+  "Live and upcoming auctions": "מכירות חיות וקרובות",
+  "View all auctions": "לכל המכירות",
+  "No live or upcoming auctions right now.": "אין כרגע מכירות חיות או קרובות.",
+  "Visit an auction house to explore its auctions and catalog.": "בקרו בדף בית המכירות לצפייה במכירות ובקטלוג שלו.",
+  "No auction houses to show yet.": "אין עדיין בתי מכירות להצגה.",
+  "Live, upcoming and past auctions from auction houses across Pumbi.": "מכירות חיות, קרובות וקודמות מכל בתי המכירות ב־Pumbi.",
 };
