@@ -82,6 +82,19 @@ test(
                 onboardingStatus: 'APPROVED',
               },
             });
+            const switchingOwner = await tx.user.create({ data: { email: `switch-${suffix}@example.invalid`, role: 'SELLER', auctionHouseId: house.id } });
+            await tx.auctionHouseMembership.createMany({ data: [house.id, foreign.id].map(auctionHouseId => ({ userId: switchingOwner.id, auctionHouseId, role: 'OWNER', status: 'ACTIVE' })) });
+            const context = await server.ssrLoadModule('/src/lib/server/sellerHouseContext.js');
+            const switchApi = await server.ssrLoadModule('/src/routes/api/seller/active-house/+server.js');
+            const sellerLayout = await server.ssrLoadModule('/src/routes/seller/+layout.server.js');
+            const remembered = new Map();
+            const switchEvent = { locals: { auth: async () => ({ user: { email: switchingOwner.email } }) }, url: new URL('https://pumbi.test/seller'), params: {}, cookies: { get: key => remembered.get(key), set: (key, value) => remembered.set(key, value), delete: key => remembered.delete(key) }, request: new Request('https://pumbi.test/api/seller/active-house', { method: 'POST', body: JSON.stringify({ auctionHouseId: foreign.id }) }) };
+            assert.equal((await context.sellerHouseChoices(await switchEvent.locals.auth())).houses.length, 2);
+            assert.equal((await switchApi.POST(switchEvent)).status, 200);
+            assert.equal((await sellerLayout.load(switchEvent)).auctionHouse.id, foreign.id);
+            assert.equal((await tx.user.findUnique({ where: { id: switchingOwner.id } })).auctionHouseId, house.id);
+            await tx.auctionHouseMembership.update({ where: { userId_auctionHouseId: { userId: switchingOwner.id, auctionHouseId: foreign.id } }, data: { status: 'SUSPENDED' } });
+            assert.equal((await sellerLayout.load(switchEvent)).auctionHouse.id, house.id);
             const createSale = (houseId, status, title) =>
               tx.auction.create({
                 data: {

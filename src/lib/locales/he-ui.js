@@ -2480,4 +2480,6 @@ export default {
   "Use an HTTPS image URL.": "יש להשתמש בכתובת תמונה מסוג HTTPS.",
   "Featured auctions must belong to this house and be live, upcoming or ended.": "המכירות הנבחרות חייבות להיות של בית המכירות הזה, במצב חי, קרוב או שהסתיים.",
   "Featured lots must be published lots belonging to this house.": "הפריטים הנבחרים חייבים להיות פריטים שפורסמו מבית המכירות הזה.",
+  "Switch auction house": "החלפת בית מכירות",
+  "Unable to switch auction houses.": "לא ניתן להחליף בית מכירות.",
 };

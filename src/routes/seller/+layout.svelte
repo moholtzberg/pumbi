@@ -51,6 +51,8 @@
 </script>
 
 <div class="pumbi-page">
-  <SellerNav auctionHouse={data?.auctionHouse} {limited} />
-  {@render children?.()}
+  <SellerNav auctionHouse={data?.auctionHouse} auctionHouses={data?.auctionHouses || []} {limited} />
+  {#key data?.auctionHouse?.id}
+    {@render children?.()}
+  {/key}
 </div>

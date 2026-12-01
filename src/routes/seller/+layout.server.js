@@ -1,12 +1,13 @@
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import prisma from '$lib/prisma.js';
+import { SELLER_HOUSE_COOKIE, sellerHouseChoices, rememberedSellerHouse, rememberSellerHouse } from '$lib/server/sellerHouseContext.js';
 import { readSettings, defaultCurrency } from '$lib/utils/region.js';
 
 /**
  * Server-side authentication check for all seller portal routes
  * This ensures users cannot access seller routes after session expiration
  */
-export async function load({ locals, url }) {
+export async function load({ locals, url, cookies, params = {} }) {
   const session = await locals.auth?.();
   
   // If no session, redirect to login
@@ -14,31 +15,27 @@ export async function load({ locals, url }) {
     throw redirect(302, `/auth/login?redirect=${encodeURIComponent(url.pathname)}`);
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email: session.user.email },
-    include: {
-      auctionHouseMemberships: {
-        where: { status: 'ACTIVE' },
-        select: { auctionHouseId: true, role: true }
-      }
-    }
-  });
-
+  const { user, houses } = await sellerHouseChoices(session);
   const isPlatformAdmin = user?.role === 'PLATFORM_ADMIN';
-  const isHouseStaff = user && ['SELLER', 'AUCTIONEER'].includes(user.role) && user.auctionHouseId;
-  const hasControlMembership = user?.auctionHouseMemberships?.some((membership) =>
-    ['OWNER', 'ADMIN', 'AUCTION_MANAGER'].includes(membership.role)
-  );
-
-  if (!user || (!isPlatformAdmin && !isHouseStaff && !hasControlMembership)) {
-    throw redirect(302, '/dashboard');
+  if (!user || (!isPlatformAdmin && !houses.length)) throw redirect(302, '/dashboard');
+  let routeHouseId = url.pathname.startsWith('/seller/bidders') ? url.searchParams.get('houseId') : null;
+  if (params.id && url.pathname.startsWith('/seller/auctions/')) {
+    const auction = await prisma.auction.findUnique({ where: { id: params.id }, select: { auctionHouseId: true } });
+    if (!auction) throw error(404, 'Auction not found');
+    routeHouseId = auction.auctionHouseId;
+  } else if (params.id && url.pathname.startsWith('/seller/sold/')) {
+    const invoice = await prisma.invoice.findUnique({ where: { id: params.id }, select: { auctionHouseId: true } });
+    if (!invoice) throw error(404, 'Invoice not found');
+    routeHouseId = invoice.auctionHouseId;
   }
-
-  const primaryHouseId =
-    user.auctionHouseId ||
-    user.auctionHouseMemberships.find((membership) => membership.role === 'OWNER')?.auctionHouseId ||
-    user.auctionHouseMemberships[0]?.auctionHouseId ||
-    null;
+  if (routeHouseId && !houses.some(house => house.id === routeHouseId)) throw error(403, 'You do not have permission to manage this auction house');
+  const remembered = rememberedSellerHouse(cookies, user.id);
+  const preferred = routeHouseId || remembered;
+  const primaryHouseId = houses.find(house => house.id === preferred)?.id ||
+    houses.find(house => house.id === user.auctionHouseId)?.id ||
+    houses.find(house => user.auctionHouseMemberships?.some(item => item.auctionHouseId === house.id && item.status === 'ACTIVE' && item.role === 'OWNER'))?.id || houses[0]?.id || null;
+  if (cookies && primaryHouseId && primaryHouseId !== remembered) rememberSellerHouse(cookies, user.id, primaryHouseId, url);
+  else if (cookies && !primaryHouseId && cookies.get(SELLER_HOUSE_COOKIE)) cookies.delete(SELLER_HOUSE_COOKIE, { path: '/' });
 
   const auctionHouse = primaryHouseId
     ? await prisma.auctionHouse.findUnique({
@@ -60,6 +57,7 @@ export async function load({ locals, url }) {
 
   // Return session data for use in child routes
   return {
+    auctionHouses: houses,
     session: {
       user: {
         ...session.user,

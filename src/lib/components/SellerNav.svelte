@@ -5,7 +5,20 @@
 
   import { page } from '$app/stores';
 
-  let { auctionHouse = null, limited = false } = $props();
+  let { auctionHouse = null, auctionHouses = [], limited = false } = $props();
+
+  let switching = $state(false), switchError = $state('');
+  async function switchHouse(event) {
+    const id = event.currentTarget.value;
+    if (!id || id === auctionHouse?.id) return;
+    switching = true; switchError = '';
+    try {
+      const response = await fetch('/api/seller/active-house', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auctionHouseId: id }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || 'Unable to switch auction houses.');
+      window.location.assign('/seller');
+    } catch (err) { switchError = err.message; event.target.value = auctionHouse?.id || ''; switching = false; }
+  }
 
   const links = [
     { href: '/seller', label: ui("Auctions"), match: (path) => path === '/seller' || path.startsWith('/seller/auctions') },
@@ -27,9 +40,10 @@
   <div class="seller-nav__inner">
     <div class="seller-nav__brand">
       <p class="pumbi-eyebrow">{ui("Seller")}</p>
-      <a href="/seller" class="seller-nav__house">
+      {#if auctionHouses.length > 1}<label><span class="sr-only">{ui('Switch auction house')}</span><select class="seller-nav__house border border-[var(--pumbi-line)] bg-white px-2 py-1" value={auctionHouse?.id || ''} disabled={switching} onchange={switchHouse}>{#each auctionHouses as house}<option value={house.id}>{house.name}</option>{/each}</select></label>{:else}<a href="/seller" class="seller-nav__house">
         {auctionHouse?.name || ui("Auction house")}
-      </a>
+      </a>{/if}
+      {#if switchError}<p role="alert" class="mt-2 max-w-64 text-xs text-red-800">{ui(switchError)}</p>{/if}
     </div>
 
     {#if !limited}

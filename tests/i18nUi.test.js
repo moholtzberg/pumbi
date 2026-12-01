@@ -170,3 +170,14 @@ test('house homepage editor renders its controls in English and Hebrew', async (
     assert.ok(result.includes(translate(locale, 'Add content section'))); assert.ok(result.includes(translate(locale, 'Choose featured auctions and lots')));
   }
 });
+
+
+test('seller navigation offers an accessible house selector only when multiple houses are available', async () => {
+  const houses = [{ id: 'a', name: 'House Alpha', onboardingStatus: 'APPROVED' }, { id: 'b', name: 'House Beta', onboardingStatus: 'APPROVED' }];
+  for (const locale of ['en', 'he']) {
+    const result = await html('lib/components/SellerNav.svelte', { auctionHouse: houses[1], auctionHouses: houses }, locale);
+    assert.ok(result.includes(translate(locale, 'Switch auction house'))); assert.match(result, /<select/); assert.match(result, /House Alpha/); assert.match(result, /House Beta/);
+    const single = await html('lib/components/SellerNav.svelte', { auctionHouse: houses[0], auctionHouses: [houses[0]] }, locale);
+    assert.doesNotMatch(single, /<select/);
+  }
+});

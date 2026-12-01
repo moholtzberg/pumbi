@@ -4,6 +4,7 @@ import prisma from '$lib/prisma.js';
 import { auctionCreateSchema } from '$lib/zod.js';
 import {
   HOUSE_PERMISSIONS,
+  canManageAuctionHouse,
   isPlatformAdmin,
   requireAuthenticatedUser,
   requireAuctionHousePermission
@@ -59,8 +60,8 @@ export async function POST({ request, locals }) {
     }
 
     if (!isPlatformAdmin(user)) {
-      const seller = await prisma.user.findUnique({ where: { id: auctionData.sellerId } });
-      if (!seller || seller.auctionHouseId !== auctionData.auctionHouseId) {
+      const seller = await prisma.user.findUnique({ where: { id: auctionData.sellerId }, include: { auctionHouseMemberships: { select: { auctionHouseId: true, role: true, status: true } } } });
+      if (!canManageAuctionHouse(seller, auctionData.auctionHouseId)) {
         return json({ error: 'Seller must belong to the owning auction house' }, { status: 400 });
       }
     }

@@ -760,3 +760,20 @@ featured auctions must be live, upcoming or ended. The public loader checks thes
 conditions again, so removed/unpublished items stop appearing. Text renders as
 escaped text with line breaks. No HTML, scripts or private settings are published.
 The configuration lives under `settings.homepage`; no migration is needed.
+
+## Seller auction-house switching
+
+The seller navigation shows a **Switch auction house** selector when more than
+one managed house is available. Selecting a house returns to `/seller` with a
+fresh dashboard and remembers the selection for 30 days in a user-bound,
+HTTP-only, SameSite=Lax cookie. The user's primary house in the database stays
+unchanged. Team, onboarding, sold lots, settings, banking, marketing and bidder
+pages use the selected context. Auction/invoice deep links resolve the owning
+house so the navigation matches the record being viewed.
+
+The server rechecks active OWNER/ADMIN/AUCTION_MANAGER memberships on selection
+and load. Existing legacy staff access is retained only when no membership record
+supersedes it; suspended memberships cannot fall back to legacy primary-house
+access. Platform administrators may select any house. Removed/stale selections
+fall back to an available house. Each underlying operation still enforces its
+existing house permissions. No schema migration is required.

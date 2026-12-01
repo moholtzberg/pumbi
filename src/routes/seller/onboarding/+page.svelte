@@ -10,6 +10,7 @@
   const t = (text, values) => translate($page.data.locale || 'en', text, values);
 
   import { onMount } from 'svelte';
+  let { data } = $props();
   import { goto } from '$app/navigation';
   import PumbiLoader from '$lib/components/PumbiLoader.svelte';
 
@@ -96,7 +97,7 @@
         return;
       }
       const user = await request(`/api/users?email=${encodeURIComponent(session.user.email)}`);
-      auctionHouseId = user.auctionHouseId || user.auctionHouse?.id || '';
+      auctionHouseId = data?.auctionHouse?.id || user.auctionHouseId || user.auctionHouse?.id || '';
       if (!auctionHouseId) {
         goto('/auction-houses/signup');
         return;

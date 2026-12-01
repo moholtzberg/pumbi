@@ -7,12 +7,10 @@ import {
 } from '$lib/server/authorization.js';
 import { convertToPresignedUrl } from '$lib/utils/s3Presigned.js';
 
-export async function load({ locals, url }) {
+export async function load({ locals, url, parent }) {
   const user = await requireAuthenticatedUser(locals);
 
-  const membershipHouseId = user.auctionHouseMemberships?.find((m) => m.status === 'ACTIVE')
-    ?.auctionHouseId;
-  const auctionHouseId = membershipHouseId || user.auctionHouseId;
+  const auctionHouseId = (await parent()).auctionHouse?.id;
   if (!auctionHouseId) throw redirect(302, '/seller/onboarding');
 
   await requireAuctionHousePermission(user, auctionHouseId, HOUSE_PERMISSIONS.MANAGE_AUCTIONS);
