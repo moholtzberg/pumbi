@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { houseHomepageSchema } from "./schemas/houseHomepage.js"
 import { normalizeHouseSlug, houseSlugProblem } from "./utils/houseSlugs.js"
  
 export const signInSchema = z.object({
@@ -59,6 +60,7 @@ const paymentMethodSchema = z.object({
 
 // Auction house settings schema
 export const auctionHouseSettingsSchema = z.object({
+  homepage: houseHomepageSchema.optional(),
   // Basic Information
   mainLanguage: z.string().optional().nullable(),
   nameInEnglish: z.string().optional().nullable(),

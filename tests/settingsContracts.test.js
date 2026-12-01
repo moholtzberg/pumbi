@@ -58,6 +58,7 @@ const server = await createServer({
 const houseRoute = await server.ssrLoadModule(
   '/src/routes/api/auction-houses/[id]/settings/+server.js',
 );
+const homepageOptions = await server.ssrLoadModule('/src/routes/api/auction-houses/[id]/homepage-options/+server.js');
 const auctionRoute = await server.ssrLoadModule(
   '/src/routes/api/auctions/[id]/settings/+server.js',
 );
@@ -257,4 +258,28 @@ test('snapshotted fractional fees are shown and invoiced as percentage points wh
     12,
   );
   assert.equal(state.writes, 0);
+});
+
+test('homepage saves validate house ownership, reject unsafe/oversized content and preserve selling settings', async () => {
+  state.db.auction.count = async ({ where }) => { state.featuredAuctionWhere = where; return where.id.in.includes('foreign') ? 0 : where.id.in.length; };
+  state.db.lot = { count: async ({ where }) => { state.featuredLotWhere = where; return where.id.in.includes('unpublished') ? 0 : where.id.in.length; } };
+  const homepage = { heading: 'Our house', heroLayout: 'centered', catalogLayout: 'list', sectionOrder: ['featuredLots', 'content', 'featuredAuctions', 'catalog'], featuredAuctionIds: ['own-sale'], featuredLotIds: ['own-lot'], contentSections: [{ title: 'Visiting', body: 'By appointment', enabled: true }] };
+  await houseRoute.PATCH(event({ homepage }, 'house'));
+  const saved = JSON.parse(state.house.settings);
+  assert.equal(saved.homepage.heading, 'Our house'); assert.equal(saved.keepLegacy, 'house'); assert.equal(saved.homepage.showContact, true);
+  assert.equal(state.featuredAuctionWhere.auctionHouseId, 'house'); assert.equal(state.featuredLotWhere.auction.auctionHouseId, 'house'); assert.equal(state.featuredLotWhere.isReady, true);
+  for (const patch of [{ featuredAuctionIds: ['foreign'] }, { featuredLotIds: ['unpublished'] }, { bannerUrl: 'javascript:alert(1)' }, { heading: 'x'.repeat(161) }, { sectionOrder: ['content','content','catalog','featuredLots'] }]) await assert.rejects(houseRoute.PATCH(event({ homepage: { ...homepage, ...patch } }, 'house')), err => err.status === 400);
+  assert.equal(JSON.parse(state.house.settings).homepage.heading, 'Our house');
+  state.user = null; await assert.rejects(houseRoute.PATCH(event({ homepage }, 'house')), err => err.status === 401);
+});
+test('featured choices are bounded, searchable and house scoped before any query', async () => {
+  const queries = [];
+  state.db.auction.findMany = async args => { queries.push(args); return []; };
+  state.db.lot = { findMany: async args => { queries.push(args); return []; } };
+  const request = { ...event({}, 'house'), url: new URL('https://pumbi.test/?q=silver') };
+  const result = await homepageOptions.GET(request); assert.equal(result.status, 200);
+  assert.equal(queries[0].where.auctionHouseId, 'house'); assert.equal(queries[1].where.auction.auctionHouseId, 'house');
+  assert.equal(queries[1].where.isReady, true); assert.equal(queries[1].take, 100); assert.equal(queries[0].where.title.contains, 'silver');
+  state.user.house = 'other'; await assert.rejects(homepageOptions.GET(request), err => err.status === 403);
+  assert.equal(queries.length, 2);
 });

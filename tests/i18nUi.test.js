@@ -161,3 +161,12 @@ test('public auction directory renders all statuses, house links and persistent 
     assert.doesNotMatch(home, /status=past|Fixture ENDED|Fixture CANCELLED/);
   }
 });
+
+test('house homepage editor renders its controls in English and Hebrew', async () => {
+  const { defaultHouseHomepage } = await import('../src/lib/schemas/houseHomepage.js');
+  for (const locale of ['en','he']) {
+    const result = await html('lib/components/settings/HouseHomepageEditor.svelte', { houseId: 'fixture-house', homepage: defaultHouseHomepage() }, locale);
+    assert.match(result, /value="centered"/); assert.match(result, /value="list"/);
+    assert.ok(result.includes(translate(locale, 'Add content section'))); assert.ok(result.includes(translate(locale, 'Choose featured auctions and lots')));
+  }
+});

@@ -8,6 +8,8 @@
   import SettingsSection from '$lib/components/settings/SettingsSection.svelte';
   import SettingsFields from '$lib/components/settings/SettingsFields.svelte';
   import BidIncrementEditor from '$lib/components/settings/BidIncrementEditor.svelte';
+  import HouseHomepageEditor from '$lib/components/settings/HouseHomepageEditor.svelte';
+  import { defaultHouseHomepage, readHouseHomepage } from '$lib/schemas/houseHomepage.js';
   import CategoryFields from '$lib/components/settings/CategoryFields.svelte';
   import '$lib/components/settings/settings.css';
   let { data } = $props();
@@ -17,6 +19,7 @@
   let failure = $state('');
   let notice = $state('');
   let settings = $state({
+    homepage: defaultHouseHomepage(),
     defaultCurrency: data.auctionHouse?.currency?.toUpperCase() || 'USD',
     buyersPremium: 0,
     bidIncrements: [],
@@ -30,6 +33,7 @@
     categoryMetaFields: {},
   });
   const keys = [
+    'homepage',
     'defaultCurrency',
     'buyersPremium',
     'bidIncrements',
@@ -103,6 +107,7 @@
         throw new Error(result.message || ui("Unable to load settings"));
       settings = {
         ...settings, ...result,
+        homepage: readHouseHomepage(result.homepage),
         bidIncrements: Array.isArray(result.bidIncrements) ? result.bidIncrements : [],
         paymentMethods: Array.isArray(result.paymentMethods) ? result.paymentMethods : [],
         categoryMetaFields: result.categoryMetaFields && typeof result.categoryMetaFields === 'object' && !Array.isArray(result.categoryMetaFields) ? result.categoryMetaFields : {}
@@ -189,7 +194,7 @@
     <button type="button" class="pumbi-btn-secondary" onclick={() => { loading = true; failure = ''; load(); }}>{ui("Retry loading")}</button>
   {:else}
     <nav class="settings-nav" aria-label={ui("Settings sections")}>
-      <a href="#selling">{ui("Selling defaults")}</a><a href="#increments">
+      <a href="#homepage">{ui("House homepage")}</a><a href="#selling">{ui("Selling defaults")}</a><a href="#increments">
         {ui("Bid increments")}
       </a><a href="#timing">{ui("Live auction defaults")}</a><a href="#payments">
         {ui("Payment methods")}
@@ -197,6 +202,7 @@
     </nav>
     <form onsubmit={save}>
       <fieldset disabled={saving} class="settings-sections">
+        <div id="homepage"><SettingsSection title={ui("House homepage")} description={ui("Customize the public page at your auction house address.")}><HouseHomepageEditor bind:homepage={settings.homepage} houseId={data.auctionHouse.id} /></SettingsSection></div>
         <div id="selling">
           <SettingsSection
             title={ui("Selling defaults")}

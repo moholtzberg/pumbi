@@ -1,8 +1,14 @@
 <script>
+  import { defaultHouseHomepage } from '$lib/schemas/houseHomepage.js';
+  import { translate } from '$lib/i18n.js';
+  import AuctionCards from '$lib/components/AuctionCards.svelte';
   import { page as currentPage } from '$app/stores';
   import { localeTag } from '$lib/utils/region.js';
   import { publicHousePath } from '$lib/utils/houseSlugs.js';
   let { data } = $props();
+  let homepage = $derived(data.homepage || defaultHouseHomepage());
+  const t = (value) => translate($currentPage.data.locale || 'en', value);
+  const money = (amount, currency) => new Intl.NumberFormat(localeTag($currentPage.data.locale), { style: 'currency', currency: (currency || 'usd').toUpperCase() }).format(amount || 0);
   const text = (en, he) => ($currentPage.data.locale === 'he' ? he : en);
   const date = (value) =>
     new Date(value).toLocaleString(localeTag($currentPage.data.locale), {
@@ -20,14 +26,15 @@
   /><link rel="canonical" href={data.canonical} />
 </svelte:head>
 <main class="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8">
-  <a href="/" class="pumbi-link text-sm">
+  <a href="/auctions" class="pumbi-link text-sm">
     {text('← All auctions', '→ כל המכירות')}
   </a>
   <section
-    class="pumbi-panel mt-5 grid gap-7 p-6 md:grid-cols-[minmax(0,1fr)_300px] sm:p-8"
+    class="pumbi-panel mt-5 grid gap-7 p-6 sm:p-8 {homepage.showContact ? 'md:grid-cols-[minmax(0,1fr)_300px]' : ''}"
   >
-    <div>
-      <div class="flex items-center gap-4">
+    {#if homepage.heroLayout === 'banner' && homepage.bannerUrl}<img src={homepage.bannerUrl} alt="" class="max-h-96 w-full object-cover md:col-span-full" />{/if}
+    <div class:text-center={homepage.heroLayout === 'centered'}>
+      <div class="flex items-center gap-4" class:justify-center={homepage.heroLayout === 'centered'}>
         {#if data.house.logoUrl}<img
             src={data.house.logoUrl}
             alt={data.house.name}
@@ -39,18 +46,19 @@
             class="mt-2 font-[family-name:var(--pumbi-serif)] text-4xl font-semibold"
             dir="auto"
           >
-            {data.house.name}
+            {homepage.heading || data.house.name}
           </h1>
         </div>
       </div>
-      {#if data.house.description}<p
+      {#if homepage.subheading}<p class="mt-4 whitespace-pre-line text-xl text-[var(--pumbi-ink-soft)]" dir="auto">{homepage.subheading}</p>{/if}
+      {#if homepage.introduction || data.house.description}<p
           class="mt-5 whitespace-pre-line text-sm leading-7 text-[var(--pumbi-ink-soft)]"
           dir="auto"
         >
-          {data.house.description}
+          {homepage.introduction || data.house.description}
         </p>{/if}
     </div>
-    <address
+    {#if homepage.showContact}<address
       class="space-y-3 border-t border-[var(--pumbi-line)] pt-5 text-sm not-italic md:border-t-0 md:border-s md:ps-6 md:pt-0"
     >
       <h2 class="font-semibold">{text('Contact the house', 'יצירת קשר')}</h2>
@@ -71,12 +79,20 @@
         >
           {text('Visit website ↗', 'אתר בית המכירות ↗')}
         </a>{/if}
-    </address>
+    </address>{/if}
   </section>
+  {#each homepage.sectionOrder as section}
+    {#if section === 'content'}
+      {#each homepage.contentSections.filter(item => item.enabled && (item.title || item.body)) as item}<section class="pumbi-panel mt-10 p-6 sm:p-8">{#if item.title}<h2 class="text-3xl font-semibold" dir="auto">{item.title}</h2>{/if}{#if item.body}<p class="mt-4 whitespace-pre-line leading-7 text-[var(--pumbi-ink-soft)]" dir="auto">{item.body}</p>{/if}</section>{/each}
+    {:else if section === 'featuredAuctions' && data.featuredAuctions?.length}
+      <section class="mt-10"><h2 class="mb-6 text-3xl font-semibold" dir="auto">{homepage.featuredAuctionsHeading || t('Featured auctions')}</h2><AuctionCards auctions={data.featuredAuctions} /></section>
+    {:else if section === 'featuredLots' && data.featuredLots?.length}
+      <section class="mt-10"><h2 class="mb-6 text-3xl font-semibold" dir="auto">{homepage.featuredLotsHeading || t('Featured lots')}</h2><div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{#each data.featuredLots as lot}<a href={`/lots/${lot.id}`} class="pumbi-panel overflow-hidden hover:shadow-lg">{#if lot.imageUrl}<img src={lot.imageUrl} alt={lot.title} class="h-48 w-full object-cover" />{/if}<div class="p-5"><p class="text-sm text-[var(--pumbi-ink-soft)]" dir="auto">{lot.auction.title} · #{lot.lotNumber}</p><h3 class="mt-2 text-xl font-semibold" dir="auto">{lot.title}</h3><p class="mt-3 text-sm font-semibold">{t(lot.status === 'SOLD' ? 'Sold' : 'Current bid')}: {money(lot.currentBid || lot.startingBid, lot.auction.currency)}</p></div></a>{/each}</div></section>
+    {:else if section === 'catalog'}
   <section class="mt-10">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <h2 class="font-[family-name:var(--pumbi-serif)] text-3xl font-semibold">
-        {text('Auctions', 'מכירות פומביות')}
+        {homepage.catalogHeading || text('Auctions', 'מכירות פומביות')}
       </h2>
       <nav
         aria-label={text('Filter house auctions', 'סינון מכירות בית המכירות')}
@@ -94,12 +110,12 @@
       </nav>
     </div>
     {#if data.auctions.length}<div
-        class="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3"
+        class="mt-6 grid gap-6 {homepage.catalogLayout === 'list' ? 'grid-cols-1' : 'md:grid-cols-2 lg:grid-cols-3'}"
       >
         {#each data.auctions as auction}<article
             class="pumbi-panel overflow-hidden"
           >
-            <a href={`/auctions/${auction.id}`} class="group block h-full">
+            <a href={`/auctions/${auction.id}`} class="group block h-full {homepage.catalogLayout === 'list' ? 'sm:grid sm:grid-cols-[240px_minmax(0,1fr)]' : ''}">
               <div
                 class="relative h-48 border-b border-[var(--pumbi-line)] bg-[var(--pumbi-cream-deep)]"
               >
@@ -184,4 +200,6 @@
           </a>{:else}<span></span>{/if}
       </nav>{/if}
   </section>
+    {/if}
+  {/each}
 </main>

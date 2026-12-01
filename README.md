@@ -739,3 +739,24 @@ Lifecycle boundary/admin-permission tests and Stripe display privacy tests run
 with the normal suite. `RUN_SUBMISSION_DATABASE_TESTS=1` also verifies bulk draft
 creation, persisted lifecycle settings and status transitions in PostgreSQL;
 all fixtures and settings changes roll back.
+
+## Auction-house homepage customization
+
+House settings → House homepage controls the public `/{house-slug}` page.
+House owners/admins can set the heading, subheading and introduction; choose a
+classic, centered or image-banner header; use a grid or compact list catalog;
+choose the default auction filter; and show/hide the contact panel. Banner images
+use HTTPS URLs. Blank headings and introductions retain the standard defaults.
+
+Add up to six plain-text content sections, toggle their visibility and reorder
+them. The content area, featured auctions, featured lots and catalog can also be
+reordered. Feature up to six auctions and twelve lots, with custom section
+headings and explicit item order. The searchable picker returns up to 100 matches
+per type; selected items remain selected across searches.
+
+Saving uses the existing house settings transaction and MANAGE_COMPANY permission.
+Selections must belong to that house; lots must be ready and not withdrawn, and
+featured auctions must be live, upcoming or ended. The public loader checks these
+conditions again, so removed/unpublished items stop appearing. Text renders as
+escaped text with line breaks. No HTML, scripts or private settings are published.
+The configuration lives under `settings.homepage`; no migration is needed.

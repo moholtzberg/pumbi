@@ -30,6 +30,7 @@ test(
             if (id === '$lib/prisma.js') return '\0storefront-db';
             if (id === '$lib/utils/s3Presigned.js')
               return '\0storefront-images';
+            if (id === '$lib/zod.js') return fileURLToPath(new URL('../src/lib/zod.ts', import.meta.url));
             if (id.startsWith('$lib/'))
               return fileURLToPath(
                 new URL('../src/lib/' + id.slice(5), import.meta.url),
@@ -99,7 +100,7 @@ test(
             );
             await createSale(house.id, 'ENDED', 'Past sale');
             await createSale(foreign.id, 'UPCOMING', 'FOREIGN_SALE');
-            await tx.lot.create({
+            const featuredLot = await tx.lot.create({
               data: {
                 auctionId: current.id,
                 lotNumber: 1,
@@ -140,6 +141,18 @@ test(
             );
             assert.equal(past.auctions.length, 1);
             assert.equal(past.auctions[0].title, 'Past sale');
+            const settingsRoute = await server.ssrLoadModule('/src/routes/api/auction-houses/[id]/settings/+server.js');
+            const saveHomepage = homepage => settingsRoute.PATCH({ params: { id: house.id }, locals: { auth: async () => ({ user: { email: actor.email } }) }, request: new Request('https://pumbi.test/api/settings', { method: 'PATCH', body: JSON.stringify({ homepage }) }) });
+            const homepage = { heading: 'Custom house heading', featuredAuctionIds: [current.id], featuredLotIds: [featuredLot.id], catalogLayout: 'list' };
+            assert.equal((await saveHomepage(homepage)).status, 200);
+            const featured = await loadHouseStorefront(event(house.slug));
+            assert.equal(featured.homepage.heading, 'Custom house heading'); assert.equal(featured.featuredAuctions[0].id, current.id); assert.equal(featured.featuredLots[0].id, featuredLot.id);
+            assert.ok(!JSON.stringify(featured).includes('PRIVATE_'));
+            const foreignAuction = await tx.auction.findFirst({ where: { auctionHouseId: foreign.id } });
+            await assert.rejects(saveHomepage({ ...homepage, featuredAuctionIds: [foreignAuction.id] }), err => err.status === 400);
+            await tx.lot.update({ where: { id: featuredLot.id }, data: { isReady: false } });
+            assert.equal((await loadHouseStorefront(event(house.slug))).featuredLots.length, 0);
+            await tx.lot.update({ where: { id: featuredLot.id }, data: { isReady: true } });
             const legacy = await tx.auctionHouse.create({
               data: {
                 name: 'Legacy case',
@@ -167,7 +180,7 @@ test(
               key: 'auctionHouse',
               id: house.id,
               input: { slug: newSlug.toUpperCase() },
-              revision: house.updatedAt.toISOString(),
+              revision: (await tx.auctionHouse.findUnique({ where: { id: house.id } })).updatedAt.toISOString(),
               actor,
             });
             assert.equal(

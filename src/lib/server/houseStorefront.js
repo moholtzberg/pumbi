@@ -5,6 +5,8 @@ import {
   houseSlugProblem,
   publicHousePath,
 } from '$lib/utils/houseSlugs.js';
+import { readHouseHomepage } from '$lib/schemas/houseHomepage.js';
+import { featuredAuctionStatuses } from '$lib/server/houseHomepage.js';
 import { readSettings } from '$lib/utils/region.js';
 import { invoiceHouseContact } from '$lib/utils/addresses.js';
 import { convertToPresignedUrl } from '$lib/utils/s3Presigned.js';
@@ -34,11 +36,12 @@ export async function loadHouseStorefront({ params, url }) {
     throw error(404, 'Auction house not found');
   const path = publicHousePath(house.slug);
   if (url.pathname !== path) throw redirect(308, path + url.search);
+  const homepage = readHouseHomepage(readSettings(house.settings).homepage);
   const filter = ['current', 'past', 'all'].includes(
     url.searchParams.get('status'),
   )
     ? url.searchParams.get('status')
-    : 'current';
+    : homepage.defaultAuctionFilter;
   const where = {
     auctionHouseId: house.id,
     status: {
@@ -74,6 +77,14 @@ export async function loadHouseStorefront({ params, url }) {
       _count: { select: { lots: { where: { isReady: true } } } },
     },
   });
+  const featuredAuctions = homepage.featuredAuctionIds.length ? await prisma.auction.findMany({
+    where: { id: { in: homepage.featuredAuctionIds }, auctionHouseId: house.id, status: { in: featuredAuctionStatuses } },
+    select: { id: true, title: true, description: true, imageUrl: true, status: true, startDate: true, _count: { select: { lots: { where: { isReady: true } } } } }
+  }) : [];
+  const featuredLots = homepage.featuredLotIds.length ? await prisma.lot.findMany({
+    where: { id: { in: homepage.featuredLotIds }, isReady: true, status: { not: 'WITHDRAWN' }, auction: { auctionHouseId: house.id, status: { in: featuredAuctionStatuses } } },
+    select: { id: true, title: true, lotNumber: true, status: true, currentBid: true, startingBid: true, auction: { select: { title: true, currency: true } }, images: { where: { isHidden: false }, orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }], take: 1, select: { url: true } } }
+  }) : [];
   const contact = invoiceHouseContact({
     ...house,
     settings: readSettings(house.settings),
@@ -86,6 +97,9 @@ export async function loadHouseStorefront({ params, url }) {
     /* No public web link. */
   }
   return {
+    homepage,
+    featuredAuctions: await Promise.all(homepage.featuredAuctionIds.map(id => featuredAuctions.find(item => item.id === id)).filter(Boolean).map(async item => ({ id: item.id, title: item.title, description: item.description, status: item.status, startDate: item.startDate, totalLots: item._count.lots, imageUrl: await publicImage(item.imageUrl) }))),
+    featuredLots: await Promise.all(homepage.featuredLotIds.map(id => featuredLots.find(item => item.id === id)).filter(Boolean).map(async item => ({ id: item.id, title: item.title, lotNumber: item.lotNumber, status: item.status, currentBid: item.currentBid, startingBid: item.startingBid, auction: item.auction, imageUrl: await publicImage(item.images[0]?.url) }))),
     house: {
       id: house.id,
       name: house.name,

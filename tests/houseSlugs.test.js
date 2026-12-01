@@ -240,3 +240,13 @@ test('invalid external website schemes and malformed legacy settings cannot brea
   assert.equal(data.house.website, null);
   assert.equal(data.house.address, '');
 });
+
+test('custom homepage renders ordered plain-text sections, hides disabled content, and changes layouts/default filter', async () => {
+  const homepage = { heading: '<script>custom heading</script>', subheading: 'Our specialties', heroLayout: 'banner', bannerUrl: 'https://example.invalid/banner.jpg', catalogLayout: 'list', defaultAuctionFilter: 'past', showContact: false, contentSections: [{ title: 'Visiting', body: '<img onerror=alert(1)>', enabled: true }, { title: 'Hidden section', body: 'Secret draft', enabled: false }], sectionOrder: ['content','featuredAuctions','featuredLots','catalog'] };
+  state.house.settings = JSON.stringify({ homepage });
+  const data = await storefront.load(event()); assert.equal(data.filter, 'past'); assert.deepEqual(state.where.status.in, ['ENDED','CANCELLED']);
+  const html = render(page, { props: { data } }).body;
+  assert.match(html, /Our specialties/); assert.match(html, /Visiting/); assert.match(html, /banner.jpg/); assert.match(html, /&lt;script/); assert.doesNotMatch(html, /<script>custom heading|Hidden section|office@example.invalid/);
+  assert.ok(html.indexOf('Visiting') < html.indexOf('Winter sale')); assert.match(html, /sm:grid-cols-\[240px/);
+  const explicit = await storefront.load(event('heritage-judaica', '?status=current')); assert.equal(explicit.filter, 'current');
+});

@@ -1,6 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import { auctionHouseSettingsSchema } from '$lib/zod.js';
 import prisma from '$lib/prisma.js';
+import { validateHomepageSelections } from '$lib/server/houseHomepage.js';
 import {
   HOUSE_PERMISSIONS,
   requireAuthenticatedUser,
@@ -61,6 +62,7 @@ export async function PATCH({ params, request, locals }) {
       const current = await tx.auctionHouse.findUnique({ where: { id: params.id } });
       const existing = current.settings ? JSON.parse(current.settings) : {};
       validated = { ...existing, ...await auctionHouseSettingsSchema.parseAsync({ ...existing, ...data }) };
+      if (data.homepage !== undefined) await validateHomepageSelections(tx, params.id, validated.homepage);
       await tx.auctionHouse.update({ where: { id: params.id }, data: { settings: JSON.stringify(validated) } });
     });
 
