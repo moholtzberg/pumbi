@@ -1209,3 +1209,12 @@ model UserAddress {
   @@index([userId])
   @@map("user_addresses")
 }
+
+// Singleton platform auction lifecycle defaults; independent of house sale terms.
+model PlatformSettings {
+  id                         String   @id @default("platform")
+  auctionAutoLiveLeadMinutes  Int      @default(15) @map("auction_auto_live_lead_minutes")
+  updatedAt                  DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}

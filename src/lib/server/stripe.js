@@ -4,6 +4,11 @@ import prisma from '$lib/prisma.js';
 
 let stripeClient;
 
+export function stripeTestMode() {
+  const key = env.STRIPE_SECRET_KEY || '';
+  return /^(sk|rk)_test_/.test(key) ? true : /^(sk|rk)_live_/.test(key) ? false : null;
+}
+
 export function getStripe() {
   if (!env.STRIPE_SECRET_KEY) {
     throw new Error('STRIPE_SECRET_KEY environment variable is required');

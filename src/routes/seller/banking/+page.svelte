@@ -6,6 +6,7 @@
   const ui = (text, values) => translateUi($localePage.data.locale || 'en', text, values);
   const uiStatus = value => ui(String(value ?? '').replaceAll('_', ' '));
 
+  import PayoutAccountDetails from '$lib/components/PayoutAccountDetails.svelte';
   import RegionalPayoutOptions from '$lib/components/RegionalPayoutOptions.svelte';
   import { translate } from '$lib/i18n.js';
   import { page } from '$app/stores';
@@ -119,9 +120,10 @@
             {t(connect?.detailsSubmitted ? 'Update Stripe details' : 'Start Stripe onboarding')}
           </button>
         </div>
+        <PayoutAccountDetails details={connect?.payoutDetails} />
         {#if connect?.availability?.requiresActivation}<p class="mt-3 text-sm text-amber-900">{t("Israeli payouts require provider activation. Contact Pumbi to enable an approved Israeli payout route; do not enter a US address or tax ID.")}</p>{/if}
       {#if connect?.availability?.requiresActivation}<RegionalPayoutOptions />{/if}
-        <p class="mt-3 text-xs text-[var(--pumbi-muted)]">{t("Bank account, identity, and tax details are entered directly in Stripe and are never sent to Pumbi.")}</p>
+        <p class="mt-3 text-xs text-[var(--pumbi-muted)]">{t('Stripe collects your sensitive banking and identity information. Pumbi shows only masked payout details.')}</p>
       </section>
 
       {#if data.auctionHouse.onboardingStatus !== 'APPROVED'}

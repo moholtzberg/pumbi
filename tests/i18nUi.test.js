@@ -133,3 +133,18 @@ test('Hebrew fonts use the system serif stack and visible static page copy canno
     walk(parse(fs.readFileSync(file, 'utf8'), { modern: true }).fragment);
   }
 });
+
+
+test('payout/card details, bulk workspace and house registration links render in both languages', async () => {
+  const details = { state: 'available', accountName: 'Test House', accountId: 'acct_fixture', defaultCurrency: 'USD', destinationsState: 'available', destinations: [{ type: 'bank_account', bankName: 'Fixture Bank', last4: '1234', currency: 'USD', defaultForCurrency: true }] };
+  for (const locale of ['en', 'he']) {
+    const bank = await html('lib/components/PayoutAccountDetails.svelte', { details }, locale);
+    assert.match(bank, /Fixture Bank/); assert.match(bank, /•••• 1234/);
+    const card = await html('lib/components/VerifiedCardDetails.svelte', { card: { details: { holderName: 'Fixture Buyer', last4: '4242', brand: 'visa', expiryMonth: 12, expiryYear: 2030, funding: 'credit' } } }, locale);
+    assert.match(card, /Fixture Buyer/); assert.match(card, /12 \/ 2030/);
+    const bulk = await html('routes/dashboard/sell/bulk/+page.svelte', { data: { opportunities: { auctions: [], series: [] }, categories: ['Books'] } }, locale);
+    assert.match(bulk, /type="file"/);
+    const seller = await html('routes/dashboard/sell/+page.svelte', {}, locale);
+    assert.match(seller, /href="\/auction-houses\/signup"/);
+  }
+});

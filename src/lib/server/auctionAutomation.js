@@ -1,5 +1,5 @@
 import prisma from '$lib/prisma.js';
-import { finishOrRelistAuction } from '$lib/server/auctionCompletion.js';
+import { getPlatformAuctionSettings } from '$lib/server/platformAuctionSettings.js';
 import { getNextMonthlyRunAt } from './auctionSchedule.js';
 
 function addMinutes(date, minutes) {
@@ -60,7 +60,7 @@ async function processSeriesOccurrence(client, seriesId, expectedOccurrenceAt, n
 
 		const startDate = addMinutes(occurrenceAt, series.auctionStartOffsetMinutes);
 		const endDate = addMinutes(startDate, series.auctionDurationMinutes);
-		const status = endDate <= now ? 'ENDED' : startDate <= now ? 'LIVE' : 'UPCOMING';
+		const status = endDate <= now ? 'CANCELLED' : startDate <= now ? 'LIVE' : 'UPCOMING';
 
 		const auction = await tx.auction.upsert({
 			where: {
@@ -114,22 +114,17 @@ async function processSeriesOccurrence(client, seriesId, expectedOccurrenceAt, n
 	});
 }
 
-async function transitionAuctionStatuses(client, now) {
-	const due = await client.auction.findMany({
-		where: { status: { in: ['UPCOMING', 'LIVE'] }, endDate: { lte: now }, auctioneerStartedAt: null },
-		select: { id: true }
-	});
-	let ended = 0, relisted = 0;
-	for (const auction of due) {
-		const result = await finishOrRelistAuction({ auctionId: auction.id, now, scheduled: true, client });
-		if (!result.skipped && result.auctionEnded) ended++;
-		if (result.relistedCount) relisted++;
-	}
-	const live = await client.auction.updateMany({
-		where: { status: 'UPCOMING', startDate: { lte: now }, endDate: { gt: now } },
-		data: { status: 'LIVE' }
-	});
-	return { live: live.count, ended, relisted };
+export async function transitionAuctionStatuses(client, now, leadMinutes) {
+  const cancelled = await client.auction.updateMany({
+    where: { status: { in: ['UPCOMING', 'LIVE'] }, endDate: { lte: now }, auctioneerStartedAt: null },
+    data: { status: 'CANCELLED' }
+  });
+  const live = await client.auction.updateMany({
+    where: { status: 'UPCOMING', startDate: { lte: new Date(now.getTime() + leadMinutes * 60000) }, endDate: { gt: now } },
+    data: { status: 'LIVE' }
+  });
+  // Started live floors continue using their auctioneer's hammer/end/relist controls.
+  return { live: live.count, cancelled: cancelled.count, ended: 0, relisted: 0 };
 }
 
 /**
@@ -183,7 +178,8 @@ export async function processAuctionAutomation({
 		}
 	}
 
-	const transitions = await transitionAuctionStatuses(client, runAt);
+	const { autoLiveLeadMinutes } = await getPlatformAuctionSettings(client);
+	const transitions = await transitionAuctionStatuses(client, runAt, autoLiveLeadMinutes);
 
 	return {
 		runAt,

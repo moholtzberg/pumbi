@@ -224,7 +224,7 @@ test('past catalogs, bounded pagination, empty states and Hebrew rendering work'
   );
   assert.equal(data.page, 3);
   assert.equal(state.query.skip, 24);
-  assert.deepEqual(state.where.status.in, ['ENDED']);
+  assert.deepEqual(state.where.status.in, ['ENDED', 'CANCELLED']);
   state.auctions = [];
   state.total = 0;
   const empty = await storefront.load(event());

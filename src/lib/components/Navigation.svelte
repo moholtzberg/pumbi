@@ -104,6 +104,7 @@
               {#if !hasAuctionHouse}
                 <a href="/dashboard/sell" role="menuitem" onclick={() => (isAccountOpen = false)}>{t("Sell with Pumbi")}</a>
               {/if}
+              <a href="/auction-houses/signup" role="menuitem" onclick={() => (isAccountOpen = false)}>{t('Register auction house')}</a>
               {#if isAdmin}
                 <a href="/admin" role="menuitem" onclick={() => (isAccountOpen = false)}>{t("Admin")}</a>
               {/if}
@@ -144,6 +145,7 @@
         {#if !hasAuctionHouse}
           <a href="/dashboard/sell" onclick={closeMobile}>{t("Sell with Pumbi")}</a>
         {/if}
+        <a href="/auction-houses/signup" onclick={closeMobile}>{t('Register auction house')}</a>
         {#if isAdmin}
           <a href="/admin" onclick={closeMobile}>{t("Admin")}</a>
         {/if}

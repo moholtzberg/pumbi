@@ -1,12 +1,10 @@
 import { redirect } from '@sveltejs/kit';
 import prisma from '$lib/prisma.js';
 import {
-  publicVerification,
-  refreshBuyerVerification,
   refreshIdentityForUser,
-  refreshSellerForUser,
   syncCardCheckoutSession,
-  verificationUserSelect
+  verificationUserSelect,
+  verificationWithAccountDetails
 } from '$lib/server/verification.js';
 
 export async function load({ locals, url }) {
@@ -20,16 +18,15 @@ export async function load({ locals, url }) {
   if (checkoutSessionId) {
     const updated = await syncCardCheckoutSession(checkoutSessionId, user.id);
     notice = updated?.id === user.id ? 'Your card was verified.' : 'We could not confirm that card setup.';
+    if (updated?.id === user.id) user = updated;
   }
   if (url.searchParams.get('identity') === 'return' && user.stripeIdentitySessionId) {
     await refreshIdentityForUser(user);
     notice = 'Your identity check was received. Stripe may need a moment to finish reviewing it.';
   }
-  if (user.sellerProfile?.stripeConnectAccountId) await refreshSellerForUser(user.id);
   if (url.searchParams.get('seller') === 'return') {
     notice = 'Your seller banking and tax details were received from Stripe.';
   }
 
-  user = await refreshBuyerVerification(user.id);
-  return { verification: publicVerification(user), notice };
+  return { verification: await verificationWithAccountDetails(user), notice };
 }

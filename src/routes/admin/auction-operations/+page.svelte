@@ -15,6 +15,7 @@
   let publicAuctions = $state([]);
   let auctions = $state([]);
   let loading = $state(true);
+  let autoLiveLeadMinutes = $state(15);
   let busy = $state('');
   let notice = $state('');
   let failure = $state('');
@@ -82,18 +83,20 @@
     loading = true;
     failure = '';
     try {
-      const [auctionData, policyData, seriesData, submissionData] =
+      const [auctionData, policyData, seriesData, submissionData, automationData] =
         await Promise.all([
           request('/api/admin/auctions'),
           request('/api/admin/platform-policies'),
           request('/api/admin/auction-series'),
           request('/api/admin/lot-submissions'),
+          request('/api/admin/auction-automation'),
         ]);
       auctions = auctionData.auctions;
       policies = policyData;
       series = seriesData.series;
       submissions = submissionData.submissions;
       publicAuctions = submissionData.publicAuctions;
+      autoLiveLeadMinutes = automationData.autoLiveLeadMinutes;
     } catch (error) {
       failure = error.message;
     } finally {
@@ -331,7 +334,15 @@
         {ui(failure)}
       </div>{/if}
 
-    {#if loading}
+    <section class="mb-6 rounded-xl border bg-white p-5 shadow-sm">
+    <h2 class="text-xl font-bold">{ui('Auction lifecycle automation')}</h2>
+    <p class="mt-2 text-sm text-slate-500">{ui('Automatically open live rooms before the scheduled start. Auctions that never started are cancelled at their scheduled end time and appear under past auctions. Started live floors remain under auctioneer control.')}</p>
+    <form class="mt-4 flex flex-wrap items-end gap-3" onsubmit={event => { event.preventDefault(); perform('automation', () => request('/api/admin/auction-automation', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ autoLiveLeadMinutes }) }), ui('Auction automation settings saved.')); }}>
+      <label class="text-sm font-semibold">{ui('Open live room before start (minutes)')}<input type="number" required min="0" max="1440" step="1" bind:value={autoLiveLeadMinutes} class="mt-2 block w-56 rounded-lg border-slate-300" /></label>
+      <button class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:opacity-50" disabled={busy !== '' || loading}>{ui('Save automation settings')}</button>
+    </form>
+  </section>
+  {#if loading}
       <p class="py-12 text-center text-slate-500">
         {ui("Loading platform operations…")}
       </p>

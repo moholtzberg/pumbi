@@ -28,11 +28,11 @@
   let categories = $state([...SUBMISSION_CATEGORIES]);
   let customCategory = $state(false);
   let hasOpportunities = $derived(opportunities.series.length + opportunities.auctions.length > 0);
-  let categoryChoice = $derived(customCategory || (lot.category && !categories.includes(lot.category)) ? '__custom__' : lot.category);
   let policy = $state(null);
   let editingId = $state(null);
   let acceptedTerms = $state(false);
   let lot = $state(emptyLot());
+  let categoryChoice = $derived(customCategory || (lot.category && !categories.includes(lot.category)) ? '__custom__' : lot.category);
   let profileReady = $derived(sellerContactComplete(profile));
 
   function emptyLot() {
@@ -77,6 +77,10 @@
       problem = err.message;
     } finally {
       loading = false;
+      await tick();
+      const requestedDraft = $page.url?.searchParams.get('draft');
+      const selectedDraft = submissions.find(item => item.id === requestedDraft && ['DRAFT', 'REJECTED'].includes(item.status));
+      if (selectedDraft) editSubmission(selectedDraft);
     }
   }
 
@@ -242,7 +246,7 @@
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div><a href="/dashboard" class="text-sm font-semibold text-[#18372f]">{t("← Dashboard")}</a><p class="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-[#a95739]">{t("Seller workspace")}</p><h1 class="mt-1 text-3xl font-black text-slate-950">{t("Create a lot")}</h1><p class="mt-1 text-sm text-slate-500">{t("Start with a photo or enter the catalog details yourself.")}</p></div>
       <div class="flex flex-wrap gap-2"><a href="/dashboard/sell/bulk" class="inline-flex items-center gap-2 rounded-sm border border-[#ddd6ca] bg-white px-5 py-3 font-bold text-[#18372f] shadow-sm transition hover:bg-[#efe8dc]">{t("Bulk CSV / Grid")}</a><button type="button" onclick={() => document.getElementById('ai-image')?.click()} disabled={busy || imageBusy || lot.images.length >= 8} class="inline-flex items-center gap-2 rounded-sm bg-[#18372f] px-5 py-3 font-bold text-white shadow-sm transition hover:bg-[#152c26] disabled:cursor-not-allowed disabled:opacity-50"><span aria-hidden="true">✦</span>{imageBusy ? ui("Reading image…") : ui("Create listing with AI")}</button></div>
-      <button type="button" class="rounded-sm border border-[#ddd6ca] bg-white px-5 py-3 font-bold text-[#18372f] disabled:opacity-50" disabled={busy || imageBusy || lot.images.length >= 8} onclick={() => document.getElementById('lot-photos')?.click()}>{ui('Attach photos')}</button>
+      <div class="flex flex-wrap gap-2"><a href="/auction-houses/signup" class="pumbi-btn-secondary">{t('Register auction house')}</a><button type="button" class="rounded-sm border border-[#ddd6ca] bg-white px-5 py-3 font-bold text-[#18372f] disabled:opacity-50" disabled={busy || imageBusy || lot.images.length >= 8} onclick={() => document.getElementById('lot-photos')?.click()}>{ui('Attach photos')}</button></div>
       <input id="lot-photos" class="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" onchange={attachPhotos} />
       <input id="ai-image" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onchange={(event) => createFromImage(event.currentTarget.files?.[0])} />
     </header>

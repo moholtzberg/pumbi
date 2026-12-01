@@ -703,3 +703,39 @@ problems, rate limits and timeouts. The UI displays the reason without discardin
 the photo. When credits are exhausted, the platform administrator must resolve
 API billing before live analysis can resume; photo uploads and manual drafts
 remain available.
+
+## Auction lifecycle automation
+
+Platform admins can set **Open live room before start (minutes)** under
+**Admin → Auction operations → Auction lifecycle automation**. The default is
+15 minutes; accepted values are 0–1440. The existing authenticated Vercel Cron
+(`/api/cron/auctions`, every minute) uses this platform-wide setting. It opens
+UPCOMING auctions whose start time falls within the lead window. At the scheduled
+end time, UPCOMING/LIVE auctions that the auctioneer never started become
+CANCELLED and appear under Past auctions. Auctions with `auctioneerStartedAt`
+remain under the auctioneer's finish/hammer/relist controls.
+
+Apply `prisma migrate deploy` before deploying the app to create
+`platform_settings`. No settings row is required for the 15-minute default.
+The setting API requires a platform administrator; house admins cannot change it.
+
+## Seller bulk drafts and account details
+
+`/dashboard/sell/bulk` supports a downloadable CSV template, CSV/Excel import,
+and an editable grid of up to 100 lots. Saving validates the whole batch and
+creates owned drafts in one transaction. Each saved draft links back to the
+seller workspace for photos, review, terms acceptance and submission. Register
+auction house links are available from the seller workspace, house dashboard and
+signed-in account menus.
+
+Payout and verification pages retrieve Stripe display details on the server.
+They show masked bank destinations, currency defaults and payout schedule, and
+cardholder, brand, expiry, country, type and verification date when available.
+Stripe test data is identified. Display allowlists omit full bank/card numbers,
+routing numbers and fingerprints; a card must belong to the signed-in user's
+Stripe customer. Failed lookups retain saved verification information.
+
+Lifecycle boundary/admin-permission tests and Stripe display privacy tests run
+with the normal suite. `RUN_SUBMISSION_DATABASE_TESTS=1` also verifies bulk draft
+creation, persisted lifecycle settings and status transitions in PostgreSQL;
+all fixtures and settings changes roll back.

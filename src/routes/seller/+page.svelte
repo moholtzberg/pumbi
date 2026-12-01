@@ -230,6 +230,7 @@
     </div>
     {#if currentUser?.auctionHouseId}
       <div class="flex flex-wrap gap-2">
+        <a href="/auction-houses/signup" class="pumbi-btn-secondary">{ui('Register auction house')}</a>
         <a href="/seller/settings?tab=advanced" class="pumbi-btn-secondary">{ui("Unsold lot settings")}</a>
         <button type="button" class="pumbi-btn" onclick={() => (showCreateModal = true)}>{ui("Create auction")}</button>
       </div>

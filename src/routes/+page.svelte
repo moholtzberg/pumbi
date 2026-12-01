@@ -172,7 +172,7 @@
       <div class="mb-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div><p class="text-sm font-semibold uppercase tracking-widest text-[#a95739]">{ui("Browse the catalog")}</p><h2 class="mt-1 text-3xl font-semibold">{ui("All auctions")}</h2></div>
         <div class="flex flex-wrap gap-2" aria-label={ui("Filter auctions by status")}>
-          {#each [['all', 'All'], ['live', 'Live now'], ['upcoming', 'Upcoming'], ['ended', 'Ended']] as filter}
+          {#each [['all', 'All'], ['live', 'Live now'], ['upcoming', 'Upcoming'], ['past', 'Past auctions']] as filter}
             <button onclick={() => statusFilter = filter[0]} class="rounded-sm px-4 py-2 text-sm font-semibold transition {statusFilter === filter[0] ? 'bg-slate-950 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}">{ui(filter[1])}</button>
           {/each}
         </div>

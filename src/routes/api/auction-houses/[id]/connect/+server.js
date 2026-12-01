@@ -9,8 +9,10 @@ import {
 import {
   getStripe,
   publicConnectStatus,
-  syncConnectedAccount
+  syncConnectedAccount,
+  stripeTestMode
 } from '$lib/server/stripe.js';
+import { payoutDisplayDetails } from '$lib/server/stripeDetails.js';
 
 const BANKING_ROLES = ['OWNER', 'ADMIN', 'FINANCE'];
 
@@ -58,13 +60,13 @@ async function retrieveAndSync(house) {
   const account = await getStripe().accounts.retrieve(house.stripeConnectAccountId);
   if (account.deleted) throw error(409, 'The connected Stripe account was deleted');
   await syncConnectedAccount(account);
-  return prisma.auctionHouse.findUnique({ where: { id: house.id } });
+  return { ...await prisma.auctionHouse.findUnique({ where: { id: house.id } }), payoutDetails: await payoutDisplayDetails(getStripe(), account, stripeTestMode()) };
 }
 
 export async function GET({ params, locals }) {
   try {
     const house = await retrieveAndSync(await requireHouse(locals, params.id));
-    return json({ ...publicConnectStatus(house), availability: payoutAvailability(house.country, house.stripeConnectAccountId) });
+    return json({ ...publicConnectStatus(house), payoutDetails: house.payoutDetails || null, availability: payoutAvailability(house.country, house.stripeConnectAccountId) }, { headers: { 'cache-control': 'private, no-store' } });
   } catch (err) {
     if (err?.status) throw err;
     console.error('Failed to retrieve Stripe Connect status', err);

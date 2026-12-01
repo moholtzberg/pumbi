@@ -2,15 +2,13 @@ import { error, json } from '@sveltejs/kit';
 import { requireAuthenticatedUser } from '$lib/server/authorization.js';
 import {
   checkContactVerification,
-  publicVerification,
-  refreshBuyerVerification,
   refreshIdentityForUser,
-  refreshSellerForUser,
   startCardVerification,
   startContactVerification,
   startIdentityVerification,
   startSellerConnect,
-  verificationUserSelect
+  verificationUserSelect,
+  verificationWithAccountDetails
 } from '$lib/server/verification.js';
 import prisma from '$lib/prisma.js';
 
@@ -28,13 +26,7 @@ export async function GET({ locals }) {
       console.warn('Unable to refresh Stripe Identity status', providerError?.message);
     }
   }
-  if (user.sellerProfile?.stripeConnectAccountId) {
-    try { await refreshSellerForUser(user.id); } catch (providerError) {
-      console.warn('Unable to refresh seller Stripe status', providerError?.message);
-    }
-  }
-  user = await refreshBuyerVerification(user.id);
-  return json(publicVerification(user));
+  return json(await verificationWithAccountDetails(user), { headers: { 'cache-control': 'private, no-store' } });
 }
 
 export async function POST({ locals, request }) {
@@ -49,9 +41,9 @@ export async function POST({ locals, request }) {
     case 'send_phone':
       return json(await startContactVerification(user, 'sms'));
     case 'check_email':
-      return json(publicVerification(await checkContactVerification(user, 'email', String(body.code || '').trim())));
+      return json(await verificationWithAccountDetails(await checkContactVerification(user, 'email', String(body.code || '').trim())));
     case 'check_phone':
-      return json(publicVerification(await checkContactVerification(user, 'sms', String(body.code || '').trim())));
+      return json(await verificationWithAccountDetails(await checkContactVerification(user, 'sms', String(body.code || '').trim())));
     case 'start_identity':
       return json(await startIdentityVerification(user, origin));
     case 'start_card':

@@ -20,7 +20,7 @@ test('PostgreSQL drafts save without an auction/profile and submit only with com
     const before = await client.lotSubmission.count();
     const rollback = new Error('ROLLBACK_SUBMISSION_FIXTURE');
     await assert.rejects(client.$transaction(async tx => {
-      globalThis.__submissionDatabaseTest.client = tx;
+      globalThis.__submissionDatabaseTest.client = new Proxy(tx, { get: (target, key) => key === '$transaction' ? async callback => callback(tx) : target[key] });
       const suffix = crypto.randomUUID();
       const user = await tx.user.create({ data: { email: `submission-${suffix}@example.invalid`, name: 'Draft test' } });
       const outsider = await tx.user.create({ data: { email: `outsider-${suffix}@example.invalid` } });
@@ -52,6 +52,23 @@ test('PostgreSQL drafts save without an auction/profile and submit only with com
       assert.equal(result.submission.status, 'SUBMITTED'); assert.equal(result.submission.acceptedPolicyVersion, policy.version);
       await assert.rejects(record.PATCH(event({ title: 'Cannot edit after submit' }, draft.id)), err => err.status === 409);
       assert.equal(await tx.lotSubmission.count({ where: { sellerProfile: { userId: user.id } } }), 1);
+      const bulk = await server.ssrLoadModule('/src/routes/api/lot-submissions/bulk/+server.js');
+      const batch = await bulk.POST(event({ rows: [{ title: 'Bulk One' }, { title: 'Bulk Two', requestedStartingBid: 50 }] }));
+      assert.equal(batch.status, 201); const savedBulk = (await batch.json()).submissions;
+      assert.equal(savedBulk.length, 2);
+      assert.equal(await tx.lotSubmission.count({ where: { id: { in: savedBulk.map(row => row.id) }, status: 'DRAFT', sellerProfile: { userId: user.id } } }), 2);
+      const lifecycle = await server.ssrLoadModule('/src/lib/server/auctionAutomation.js');
+      const settings = await server.ssrLoadModule('/src/lib/server/platformAuctionSettings.js');
+      const clock = new Date();
+      const lifecycleIds = [];
+      for (const [title, offset, endOffset, started] of [['Boundary', 15, 60, false], ['Later', 16, 60, false], ['Expired', -60, -1, false], ['Started', -60, -1, true]]) {
+        lifecycleIds.push((await tx.auction.create({ data: { title, auctionHouseId: house.id, sellerId: user.id, startDate: new Date(+clock + offset * 60000), endDate: new Date(+clock + endOffset * 60000), status: started ? 'LIVE' : 'UPCOMING', auctioneerStartedAt: started ? clock : null } })).id);
+      }
+      const scoped = { auction: { updateMany: args => tx.auction.updateMany({ ...args, where: { ...args.where, id: { in: lifecycleIds } } }) } };
+      assert.deepEqual(await lifecycle.transitionAuctionStatuses(scoped, clock, 15), { live: 1, cancelled: 1, ended: 0, relisted: 0 });
+      assert.equal((await tx.auction.findUnique({ where: { id: lifecycleIds[3] } })).status, 'LIVE');
+      await tx.platformSettings.upsert({ where: { id: 'platform' }, create: { id: 'platform', auctionAutoLiveLeadMinutes: 30 }, update: { auctionAutoLiveLeadMinutes: 30 } });
+      assert.equal((await settings.getPlatformAuctionSettings(tx)).autoLiveLeadMinutes, 30);
       throw rollback;
     }, { timeout: 30000 }), err => err === rollback);
     assert.equal(await client.lotSubmission.count(), before);

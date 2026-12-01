@@ -117,7 +117,9 @@
                 >
                   {auction.status === 'LIVE'
                     ? text('Live now', 'בשידור חי')
-                    : auction.status === 'ENDED'
+                    : auction.status === 'CANCELLED'
+                      ? text('Cancelled', 'בוטלה')
+                      : auction.status === 'ENDED'
                       ? text('Ended', 'הסתיימה')
                       : text('Upcoming', 'בקרוב')}
                 </span>

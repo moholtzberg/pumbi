@@ -8,7 +8,8 @@ import { connectCountryParams, payoutAvailability, israelConnectEnabled } from '
 import { shippingDefaults, legacyAddress } from '$lib/utils/addresses.js';
 import { addressBook } from '$lib/server/userAddresses.js';
 import { stripeSellerContactDefaults } from '$lib/utils/addresses.js';
-import { connectStatusForAccount, getStripe } from '$lib/server/stripe.js';
+import { connectStatusForAccount, getStripe, stripeTestMode } from '$lib/server/stripe.js';
+import { cardDisplayDetails, payoutDisplayDetails } from '$lib/server/stripeDetails.js';
 import { smtp2goRequest, sendTransactionalEmail } from '$lib/server/smtp2go.js';
 
 export const verificationUserSelect = {
@@ -28,6 +29,7 @@ export const verificationUserSelect = {
   identityVerifiedAt: true,
   stripeIdentitySessionId: true,
   stripeCustomerId: true,
+  defaultPaymentMethodId: true,
   cardVerificationStatus: true,
   cardVerifiedAt: true,
   paymentMethodBrand: true,
@@ -87,7 +89,7 @@ export async function refreshBuyerVerification(userId) {
   return user;
 }
 
-export function publicVerification(user) {
+export function publicVerification(user, details = {}) {
   const checks = buyerChecks(user);
   return {
     user: {
@@ -115,7 +117,9 @@ export function publicVerification(user) {
       status: user.cardVerificationStatus,
       verifiedAt: user.cardVerifiedAt,
       brand: user.paymentMethodBrand,
-      last4: user.paymentMethodLast4
+      last4: user.paymentMethodLast4,
+      details: details.card || null,
+      detailsState: details.cardState || 'not_loaded'
     },
     seller: user.sellerProfile ? {
       profileId: user.sellerProfile.id,
@@ -125,10 +129,33 @@ export function publicVerification(user) {
       status: user.sellerProfile.stripeConnectStatus,
       detailsSubmitted: user.sellerProfile.stripeConnectDetailsSubmitted,
       payoutsEnabled: user.sellerProfile.stripeConnectPayoutsEnabled,
+      payoutDetails: details.seller || null,
       complete: user.sellerProfile.stripeConnectOnboardingDone && user.sellerProfile.stripeConnectPayoutsEnabled
     } : null,
     auctionHouses: user.auctionHouseMemberships.map(({ role, auctionHouse }) => ({ role, ...auctionHouse }))
   };
+}
+
+export async function verificationWithAccountDetails(user) {
+  const details = {};
+  await Promise.all([
+    (async () => {
+      if (!user.sellerProfile?.stripeConnectAccountId) return;
+      try {
+        const account = await getStripe().accounts.retrieve(user.sellerProfile.stripeConnectAccountId);
+        if (!account.deleted) await syncSellerConnectedAccount(account);
+        details.seller = await payoutDisplayDetails(getStripe(), account, stripeTestMode());
+      } catch { details.seller = { state: 'unavailable' }; }
+    })(),
+    (async () => {
+      if (!user.defaultPaymentMethodId || !user.stripeCustomerId) return;
+      try {
+        details.card = cardDisplayDetails(await getStripe().paymentMethods.retrieve(user.defaultPaymentMethodId), user.stripeCustomerId);
+        details.cardState = details.card ? 'available' : 'unavailable';
+      } catch { details.cardState = 'unavailable'; }
+    })()
+  ]);
+  return publicVerification(await refreshBuyerVerification(user.id), details);
 }
 
 function otpChannel(channel) {

@@ -4,6 +4,8 @@
   const ui = (text, values) => translateUi($localePage.data.locale || 'en', text, values);
   const uiStatus = value => ui(String(value ?? '').replaceAll('_', ' '));
 
+  import PayoutAccountDetails from '$lib/components/PayoutAccountDetails.svelte';
+  import VerifiedCardDetails from '$lib/components/VerifiedCardDetails.svelte';
   import RegionalPayoutOptions from '$lib/components/RegionalPayoutOptions.svelte';
   import { translate } from '$lib/i18n.js';
   import { page } from '$app/stores';
@@ -100,7 +102,7 @@
       <article class="rounded-sm border bg-white p-5 shadow-sm">
         <div class="flex items-start justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-wide text-slate-400">{t("Step 4")}</p><h2 class="mt-1 text-lg font-black">{t("Link a valid card")}</h2></div><span class="rounded-sm px-3 py-1 text-xs font-bold {verification.checks.card ? 'bg-emerald-100 text-[#18372f]' : 'bg-amber-100 text-amber-800'}">{uiStatus(label(verification.card.status))}</span></div>
         <p class="mt-3 text-sm leading-6 text-slate-600">{t("Stripe validates and securely saves the card for auction payments. This verification does not charge the card.")}</p>
-        {#if verification.checks.card}<p class="mt-4 font-bold text-slate-800">{verification.card.brand?.toUpperCase()} {t("ending in")} {verification.card.last4}</p>{:else}<button onclick={() => action('start_card')} disabled={busy} class="mt-4 rounded-lg bg-[#18372f] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{t("Link card securely")}</button>{/if}
+        {#if verification.checks.card}<VerifiedCardDetails card={verification.card} />{/if}<button onclick={() => action('start_card')} disabled={busy} class="mt-4 rounded-lg bg-[#18372f] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{t(verification.checks.card ? 'Update linked card' : 'Link card securely')}</button>
       </article>
     </section>
 
@@ -110,6 +112,7 @@
       {#if !verification.seller || verification.seller.status === 'NOT_CONNECTED'}
         <fieldset class="mt-5"><legend class="text-sm font-bold text-slate-800">{t("I will receive payouts as")}</legend><div class="mt-2 flex flex-wrap gap-3"><label class="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm"><input type="radio" bind:group={sellerBusinessType} value="INDIVIDUAL" /> {t("Individual (local ID / tax number)")}</label><label class="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm"><input type="radio" bind:group={sellerBusinessType} value="BUSINESS" /> {t("Business (company / tax number)")}</label></div></fieldset>
       {/if}
+      <PayoutAccountDetails details={verification.seller?.payoutDetails} />
       <label class="mt-5 block text-sm font-bold">{t("Country / payout country")}<select bind:value={sellerCountry} disabled={Boolean(verification.seller && verification.seller.status !== 'NOT_CONNECTED')} class="mt-2 block w-full max-w-md border border-slate-300 p-3"><option value="US">{t("United States")}</option><option value="IL">{t("Israel")}</option><option value="GB">{t("United Kingdom")}</option><option value="CA">{t("Canada")}</option><option value="AU">{t("Australia")}</option><option value="DE">{t("Germany")}</option><option value="FR">{t("France")}</option></select></label>
       {#if sellerCountry === 'IL' && !verification.israelOnboardingAvailable}<p class="mt-3 text-sm text-amber-900">{t("Israeli payouts require provider activation. Contact Pumbi to enable an approved Israeli payout route; do not enter a US address or tax ID.")}</p>{/if}
       {#if sellerCountry === 'IL' && !verification.israelOnboardingAvailable}<RegionalPayoutOptions />{/if}

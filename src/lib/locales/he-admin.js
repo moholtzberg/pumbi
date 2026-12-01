@@ -295,5 +295,7 @@ export default {
   "Lots bid on": "פריטים שהוגשו להם הצעות",
   "Paid invoices": "חשבוניות ששולמו",
   "Unpaid invoices": "חשבוניות שטרם שולמו",
-  "Awaiting": "ממתין"
+  "Awaiting": "ממתין",
+  "Platform settings": "הגדרות הפלטפורמה",
+  "Auction auto live lead minutes": "דקות לפתיחה אוטומטית של חדר מכירה"
 };

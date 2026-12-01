@@ -44,9 +44,9 @@ export async function loadHouseStorefront({ params, url }) {
     status: {
       in:
         filter === 'past'
-          ? ['ENDED']
+          ? ['ENDED', 'CANCELLED']
           : filter === 'all'
-            ? ['UPCOMING', 'LIVE', 'ENDED']
+            ? ['UPCOMING', 'LIVE', 'ENDED', 'CANCELLED']
             : ['UPCOMING', 'LIVE'],
     },
   };

@@ -29,7 +29,7 @@ export async function GET({ url }) {
     }
     
     if (status) {
-      auctions = auctions.filter(a => a.status && a.status.toLowerCase() === status.toLowerCase());
+      auctions = auctions.filter(a => a.status && (status.toLowerCase() === 'past' ? ['ended', 'cancelled'].includes(a.status.toLowerCase()) : a.status.toLowerCase() === status.toLowerCase()));
     }
     
     if (sellerId) {

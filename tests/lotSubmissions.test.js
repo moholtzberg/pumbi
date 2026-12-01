@@ -22,6 +22,8 @@ const server = await createServer({ configFile: false, appType: 'custom', server
 state.env = { CRON_SECRET: 'fixture-secret' };
 const service = await server.ssrLoadModule('/src/lib/server/seller-submissions.js');
 const collection = await server.ssrLoadModule('/src/routes/api/lot-submissions/+server.js');
+const bulk = await server.ssrLoadModule('/src/routes/api/lot-submissions/bulk/+server.js');
+const bulkPage = await server.ssrLoadModule('/src/routes/dashboard/sell/bulk/+page.server.js');
 const record = await server.ssrLoadModule('/src/routes/api/lot-submissions/[id]/+server.js');
 const submit = await server.ssrLoadModule('/src/routes/api/lot-submissions/[id]/submit/+server.js');
 const cron = await server.ssrLoadModule('/src/routes/api/cron/auctions/+server.js');
@@ -119,4 +121,19 @@ test('only a sole eligible destination is preselected; partial contact details r
   assert.equal(defaultSubmissionOpportunity({ series: [{ id: 'series' }], auctions: [] }), 'series:series');
   assert.equal(defaultSubmissionOpportunity({ series: [{ id: 'series' }], auctions: [{ id: 'sale' }] }), '');
   assert.equal(sellerContactComplete(contact), true); assert.equal(sellerContactComplete({ ...contact, address: '  ' }), false);
+});
+
+
+test('bulk page authenticates and bulk save creates owned drafts atomically after validating every row', async () => {
+  await assert.rejects(bulkPage.load({ locals: {} }), err => err.status === 302 && err.location.includes('/auth/login'));
+  assert.ok((await bulkPage.load(event())).categories.length);
+  state.db.$transaction = async callback => callback(state.db);
+  state.db.lotSubmission.createManyAndReturn = async args => { state.writes.push(['bulk', args]); return args.data.map((row, index) => ({ id: `draft-${index}`, title: row.title })); };
+  const invalid = await bulk.POST(event({ rows: [{ title: 'Good' }, { title: 'Bad', requestedStartingBid: -1 }] }));
+  assert.equal(invalid.status, 400); assert.equal((await invalid.json()).errors[0].row, 2); assert.equal(state.writes.length, 0);
+  const saved = await bulk.POST(event({ rows: [{ title: 'One', status: 'APPROVED', sellerProfileId: 'someone-else' }, { title: 'Two' }] }));
+  assert.equal(saved.status, 201); assert.equal((await saved.json()).submissions.length, 2);
+  assert.deepEqual(state.writes.map(item => item[0]), ['profile', 'bulk']);
+  for (const row of state.writes[1][1].data) { assert.equal(row.status, 'DRAFT'); assert.equal(row.sellerProfileId, 'profile'); }
+  const denied = event({ rows: [{ title: 'Denied' }] }); denied.locals.auth = async () => null; await assert.rejects(bulk.POST(denied), err => err.status === 401);
 });
